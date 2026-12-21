@@ -1,7 +1,8 @@
 // Vercel serverless function: POST /api/booking
-// Sends (1) an email alert to the owner, (2) a confirmation email to the client,
-// (3) a WhatsApp alert to the owner. All secrets come from environment variables.
+// Sends (1) an email alert to the owner and (2) a confirmation email to the client.
+// All secrets come from environment variables.
 const HITS = new Map();
+const OWNER_EMAIL = process.env.OWNER_EMAIL || "akweteyjacob152@gmail.com";
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, max);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = n =>
@@ -50,27 +51,15 @@ export default async function handler(req, res) {
   const sendMail = (to, subject, body) => fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, html: body, reply_to: to === process.env.OWNER_EMAIL ? d.email : process.env.OWNER_EMAIL }),
+    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, html: body, reply_to: to === OWNER_EMAIL ? d.email : OWNER_EMAIL }),
   }).then(r => { if (!r.ok) throw new Error("mail " + r.status); });
-
-  // WhatsApp template parameters cannot contain line breaks, so join with " | "
-  const sendWhatsApp = () => fetch(`https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_ID}/messages`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp", to: process.env.OWNER_WHATSAPP, type: "template",
-      template: { name: process.env.WHATSAPP_TEMPLATE || "booking_alert", language: { code: "en" },
-        components: [{ type: "body", parameters: [{ type: "text", text: lines.join(" | ").replace(/\s{2,}/g, " ").slice(0, 900) }] }] },
-    }),
-  }).then(r => { if (!r.ok) throw new Error("wa " + r.status); });
 
   const confirm = `<p>Hi ${esc(d.name)},</p><p>Thank you for booking AJ Media. We received your request and will confirm your date once your deposit of <b>${money(d.deposit)}</b> is paid.</p>` + html + `<p>Questions? Reply to this email.</p>`;
   const results = await Promise.allSettled([
-    sendMail(process.env.OWNER_EMAIL, `New booking ${d.ref}: ${d.name}`, html),
+    sendMail(OWNER_EMAIL, `New booking ${d.ref}: ${d.name}`, html),
     sendMail(d.email, `Your AJ Media booking request ${d.ref}`, confirm),
-    sendWhatsApp(),
   ]);
   results.forEach((r, i) => r.status === "rejected" && console.error("send failed", i, r.reason?.message));
-  const ownerNotified = results[0].status === "fulfilled" || results[2].status === "fulfilled";
+  const ownerNotified = results[0].status === "fulfilled";
   return ownerNotified ? res.status(200).json({ ok: true }) : res.status(502).json({ error: "Could not deliver booking" });
 }
