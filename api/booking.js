@@ -4,12 +4,12 @@
 const HITS = new Map();
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, max);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = n => "GH₵" + Number(n || 0).toLocaleString("en-US");
+const money = n =>
+  "GH\u20B5" + Number(n || 0).toLocaleString("en-US");
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  const ownerEmail = process.env.OWNER_EMAIL || "akweteyjacob152@gmail.com";
 
   // Only accept requests from your own site
   const allowed = (process.env.ALLOWED_ORIGIN || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -50,7 +50,7 @@ export default async function handler(req, res) {
   const sendMail = (to, subject, body) => fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, html: body, reply_to: to === ownerEmail ? d.email : ownerEmail }),
+    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, html: body, reply_to: to === process.env.OWNER_EMAIL ? d.email : process.env.OWNER_EMAIL }),
   }).then(r => { if (!r.ok) throw new Error("mail " + r.status); });
 
   // WhatsApp template parameters cannot contain line breaks, so join with " | "
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
 
   const confirm = `<p>Hi ${esc(d.name)},</p><p>Thank you for booking AJ Media. We received your request and will confirm your date once your deposit of <b>${money(d.deposit)}</b> is paid.</p>` + html + `<p>Questions? Reply to this email.</p>`;
   const results = await Promise.allSettled([
-    sendMail(ownerEmail, `New booking ${d.ref}: ${d.name}`, html),
+    sendMail(process.env.OWNER_EMAIL, `New booking ${d.ref}: ${d.name}`, html),
     sendMail(d.email, `Your AJ Media booking request ${d.ref}`, confirm),
     sendWhatsApp(),
   ]);
