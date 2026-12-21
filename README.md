@@ -1,6 +1,18 @@
 # AJ Media: live booking site
 
-index.html (the site) + api/booking.js (the backend that sends email and WhatsApp).
+`index.html` is the public site, `admin.html` is the private booking dashboard, and `api/booking.js` sends booking emails.
+
+## Admin dashboard
+
+Open `/admin.html` on the deployed site and enter the `ADMIN_TOKEN` value.
+
+Bookings are stored in Vercel KV or Upstash Redis. The dashboard lists every booking and lets you mark each booking as Paid or Not paid.
+
+1. Create a Vercel KV database and connect it to the project, or create an Upstash Redis database.
+2. Set `ADMIN_TOKEN` to a long, private random value in Vercel Environment Variables.
+3. Set `OWNER_EMAIL=akweteyjacob152@gmail.com`.
+4. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or Upstash's `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`).
+5. Redeploy the site.
 
 ## Go live (about 20 minutes)
 1. Create a free account at vercel.com and a free account at resend.com.
