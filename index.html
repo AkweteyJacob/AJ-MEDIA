@@ -53,7 +53,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 </head>
 <body>
 <div class="w">
-<nav><div class="logo">AJ<b>.</b>MEDIA</div><div><a href="#services">Packages</a><a href="#gallery">Gallery</a><a href="#book">Book</a><a href="#policy">Policy</a></div></nav>
+<nav><div class="logo">AJ<b>.</b>MEDIA</div><div><a href="#services">Packages</a><a href="#gallery">Gallery</a><a href="#book">Book</a><a href="#policy">Policy</a><a href="/admin.html">Admin</a></div></nav>
 <div id="home">
 
 <header class="hero">
@@ -111,7 +111,6 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 <p class="sec">Step 1: send this request. Step 2: pay the deposit to lock the date. Your slot is confirmed only after the deposit is received and AJ Media replies.</p>
 <p class="sec" id="status" role="status"></p>
 <div class="acts">
-<a class="btn" id="wa" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
 <a class="btn o" id="mail">Send by email</a>
 <a class="btn o" id="pay" target="_blank" rel="noopener noreferrer">Pay deposit</a>
 </div>
@@ -255,7 +254,6 @@ $("f").addEventListener("submit",e=>{
     "Package: "+k.n+" (base "+fmt(k.p)+")","Edited photos: "+c.n,"Shoot type: "+c.l.n,"Extra shoot hours: "+c.hrs,"Add-ons: "+(c.ads.map(a=>a.n).join(", ")||"None"),"Rescheduling: "+c.rs.n,"Estimated total: "+fmt(c.tot),"Date: "+v.date+" at "+v.time,"Location: "+v.loc,
     "Notes: "+(v.note||"None"),"Deposit due: "+fmt(dep)+" ("+CONFIG.depositPct+"%)"].join("\n");
   $("sum").textContent=txt;
-  $("wa").href="https://wa.me/"+CONFIG.whatsapp+"?text="+encodeURIComponent(txt);
   $("mail").href="mailto:"+CONFIG.email+"?subject="+encodeURIComponent("Booking request "+ref)+"&body="+encodeURIComponent(txt);
   $("pay").href=/^https:\/\//.test(CONFIG.payLink)?CONFIG.payLink:"#";
   $("out").style.display="block";$("out").scrollIntoView({behavior:"smooth"});

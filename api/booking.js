@@ -8,6 +8,22 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const money = n =>
   "GH\u20B5" + Number(n || 0).toLocaleString("en-US");
 
+async function storeBooking(booking) {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return;
+
+  const commands = [
+    ["ZADD", "aj_media:booking_refs", String(Date.now()), booking.ref],
+    ["HSET", "aj_media:bookings", booking.ref, JSON.stringify(booking)],
+  ];
+  await fetch(`${url.replace(/\/$/, "")}/pipeline`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(commands),
+  });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
@@ -39,6 +55,9 @@ export default async function handler(req, res) {
       !/^\d{4}-\d{2}-\d{2}$/.test(d.date) || !/^\d{2}:\d{2}$/.test(d.time) || d.loc.length < 3)
     return res.status(400).json({ error: "Invalid booking details" });
 
+  const booking = { ...d, paid: false, createdAt: new Date().toISOString() };
+  try { await storeBooking(booking); } catch (error) { console.error("booking storage failed", error.message); }
+
   const lines = [
     `Ref: ${d.ref}`, `Name: ${d.name}`, `Phone: ${d.phone}`, `Email: ${d.email}`,
     `Package: ${d.pkg}`, `Date: ${d.date} ${d.time}`, `Venue: ${d.loc}`, `Shoot type: ${d.shootType}`,
@@ -61,5 +80,6 @@ export default async function handler(req, res) {
   ]);
   results.forEach((r, i) => r.status === "rejected" && console.error("send failed", i, r.reason?.message));
   const ownerNotified = results[0].status === "fulfilled";
+
   return ownerNotified ? res.status(200).json({ ok: true }) : res.status(502).json({ error: "Could not deliver booking" });
 }

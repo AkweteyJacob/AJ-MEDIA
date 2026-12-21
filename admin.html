@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AJ Media — Booking Admin</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#171510;background:#f5f2ea}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1200px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top h1{font-family:Georgia,serif;font-weight:400}.card{background:#fff;border:1px solid #ddd7c8;border-radius:10px;padding:16px}.login{max-width:420px;margin:10vh auto}.row{display:flex;gap:8px}.row input{flex:1}input,select{border:1px solid #cfc8b7;border-radius:6px;padding:10px;font:inherit}button{border:0;border-radius:6px;padding:10px 14px;background:#b8862b;color:#fff;font-weight:700;cursor:pointer}.status{color:#777;min-height:24px}.table{width:100%;border-collapse:collapse;background:#fff}.table th,.table td{text-align:left;padding:10px;border-bottom:1px solid #e8e4da;vertical-align:top}.table th{font-size:12px;text-transform:uppercase;color:#777}.paid{color:#137a32;font-weight:700}.notpaid{color:#b52b2b;font-weight:700}.overflow{overflow:auto}.toolbar{display:flex;justify-content:space-between;align-items:center;margin:16px 0}.toolbar input{width:min(300px,100%)}.hide{display:none}@media(max-width:700px){.wrap{padding:12px}.table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section id="login" class="card login"><h1>Booking Admin</h1><p>Enter the admin access token.</p><div class="row"><input id="token" type="password" autocomplete="current-password"><button id="loginBtn">View bookings</button></div><p id="loginStatus" class="status"></p></section>
+<section id="panel" class="hide">
+<div class="top"><h1>Bookings</h1><button id="logout">Log out</button></div>
+<div class="toolbar"><p id="count" class="status"></p><input id="search" placeholder="Search name, email or reference"></div>
+<div class="overflow"><table class="table"><thead><tr><th>Ref / date</th><th>Client</th><th>Package</th><th>Details</th><th>Total / deposit</th><th>Payment</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let bookings=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load(){
+  const token=sessionStorage.getItem("ajAdminToken");
+  if(!token)return;
+  const r=await fetch("/api/bookings",{headers:{Authorization:"Bearer "+token}});
+  if(r.status===401){sessionStorage.removeItem("ajAdminToken");showLogin("Invalid admin token.");return}
+  const data=await r.json();
+  if(!r.ok){$("count").textContent=data.error||"Could not load bookings";return}
+  bookings=data.bookings||[];render();
+}
+function showLogin(message=""){$("login").classList.remove("hide");$("panel").classList.add("hide");$("loginStatus").textContent=message}
+function showPanel(){ $("login").classList.add("hide");$("panel").classList.remove("hide") }
+function render(){
+  const q=$("search").value.trim().toLowerCase();
+  const list=bookings.filter(b=>[b.ref,b.name,b.email,b.phone,b.pkg].join(" ").toLowerCase().includes(q));
+  $("count").textContent=`${list.length} booking${list.length===1?"":"s"}`;
+  $("rows").innerHTML=list.map(b=>`<tr><td><b>${esc(b.ref)}</b><br>${esc(b.createdAt?.slice(0,10)||"")}</td><td><b>${esc(b.name)}</b><br>${esc(b.email)}<br>${esc(b.phone)}</td><td>${esc(b.pkg)}<br>${esc(b.date)} ${esc(b.time)}<br>${esc(b.loc)}</td><td>${esc(b.shootType||"")}<br>${esc(b.photos||0)} photos<br>Hours: ${esc(b.hours||0)}<br>Add-ons: ${esc(b.addons?.join(", ")||"None")}</td><td>GH₵${Number(b.total||0).toLocaleString()}<br>Deposit: GH₵${Number(b.deposit||0).toLocaleString()}</td><td><select data-ref="${esc(b.ref)}"><option value="false" ${b.paid?"":"selected"}>Not paid</option><option value="true" ${b.paid?"selected":""}>Paid</option></select></td></tr>`).join("");
+  document.querySelectorAll("select[data-ref]").forEach(select=>select.addEventListener("change",async()=>{
+    const token=sessionStorage.getItem("ajAdminToken");
+    const r=await fetch("/api/bookings",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({ref:select.dataset.ref,paid:select.value==="true"})});
+    if(r.ok){const data=await r.json();const i=bookings.findIndex(b=>b.ref===data.booking.ref);if(i>=0)bookings[i]=data.booking}else alert("Could not update payment status.");
+  }));
+}
+$("loginBtn").addEventListener("click",async()=>{const token=$("token").value.trim();if(!token)return;sessionStorage.setItem("ajAdminToken",token);showPanel();await load()});
+$("logout").addEventListener("click",()=>{sessionStorage.removeItem("ajAdminToken");showLogin()});
+$("search").addEventListener("input",render);
+if(sessionStorage.getItem("ajAdminToken")){showPanel();load()}
+</script>
+</body>
+</html>
